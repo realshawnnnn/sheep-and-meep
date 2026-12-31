@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
+import { retryUpload } from '../media/uploads';
 import { disconnected, insertPage, keepSessionPages, readPages, sessionPages, updateItem,
   type Item, type LayoutPatch, type Page } from './pages';
 
@@ -73,5 +74,21 @@ export function useBookPages(bookId: string, local: boolean) {
     }).finally(end);
     return true;
   }
-  return { pages, loading, sessionOnly, unavailable, saving, addPage, changeItem };
+
+  async function retry(item: Item) {
+    if (!begin()) return;
+    try {
+      const updated = await retryUpload(item);
+      publish(pages.map(page => page.id !== item.page_id ? page : { ...page,
+        items: page.items.map(row => row.id === item.id ? updated : row) }));
+      if (updated.upload_status === 'failed') {
+        Alert.alert('Upload failed', 'Check your connection and try again.');
+      }
+    } catch {
+      Alert.alert('Retry unavailable', 'The original files, upload authorization or item record could not be reopened.');
+    } finally {
+      end();
+    }
+  }
+  return { pages, loading, sessionOnly, unavailable, saving, addPage, changeItem, retry };
 }

@@ -3,7 +3,8 @@ import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, View }
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CanvasItem } from './CanvasItem';
-import { Media } from './Media';
+import { Media, useLivePhotoEntry } from '../media/Media';
+import { MediaActions } from '../media/MediaActions';
 import type { Item, Page } from './pages';
 import { useBookPages } from './useBookPages';
 
@@ -16,14 +17,16 @@ function Button({ text, onPress, disabled = false }: { text: string; onPress: ()
 export function BookReader({ bookId, title, local, close }: {
   bookId: string; title: string; local: boolean; close: () => void;
 }) {
-  const { pages, loading, sessionOnly, unavailable, saving, addPage, changeItem } = useBookPages(bookId, local);
+  const { pages, loading, sessionOnly, unavailable, saving, addPage, changeItem, retry } = useBookPages(bookId, local);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [index, setIndex] = useState(0);
   const [edit, setEdit] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
-  const [viewer, setViewer] = useState<Item | null>(null);
+  const [viewerId, setViewer] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const page = pages[index];
+  const viewer = page?.items.find(item => item.id === viewerId);
+  const entry = useLivePhotoEntry(page?.id);
 
   async function append() {
     const added = await addPage();
@@ -37,7 +40,7 @@ export function BookReader({ bookId, title, local, close }: {
     if (dragging || edit || current.id !== page?.id) return;
     if (armed === item.id) {
       setArmed(null);
-      setViewer(item);
+      setViewer(item.id);
       return;
     }
     const highest = current.items.reduce((max, row) => Math.max(max, row.z_index), item.z_index);
@@ -48,7 +51,8 @@ export function BookReader({ bookId, title, local, close }: {
     return <View style={[styles.paper, size]}>
       {!current.items.length && <Text style={styles.note}>Empty page</Text>}
       {current.items.map(item => <CanvasItem key={item.id} item={item} size={size} items={current.items}
-        edit={edit} locked={saving} active={!viewer && current.id === page?.id} front={armed === item.id}
+        edit={edit} locked={saving} active={!edit && !viewer && current.id === page?.id}
+        entry={entry} front={armed === item.id}
         onTap={() => tap(item, current)} onMove={pose => changeItem(item, pose)} />)}
     </View>;
   }
@@ -96,6 +100,7 @@ export function BookReader({ bookId, title, local, close }: {
         </Pressable>
         <View style={styles.media}><Media item={viewer} full /></View>
         {!!viewer.caption && <Text style={styles.light}>{viewer.caption}</Text>}
+        <MediaActions item={viewer} retry={() => retry(viewer)} saving={saving} />
       </SafeAreaView>}
     </Modal>
   </SafeAreaView></GestureHandlerRootView>;

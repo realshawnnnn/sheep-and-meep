@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 export type VoteState = boolean;
 export type MediaType = 'photo' | 'video' | 'live_photo';
-export type UploadStatus = 'pending' | 'uploaded' | 'failed';
+export type UploadStatus = 'pending' | 'uploaded' | 'verified' | 'failed';
 
 export type Database = {
   public: {
