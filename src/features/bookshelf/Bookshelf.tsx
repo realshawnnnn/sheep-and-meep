@@ -73,6 +73,9 @@ function NewBook({ userId, save, close, busy }: {
   );
 }
 
+// Canvas drafts use these IDs for the lifetime of the local session.
+let nextLocalBookId = 0;
+
 export function Bookshelf() {
   const [local, setLocal] = useState([starter]);
   const [remote, setRemote] = useState<Book[]>([]);
@@ -81,7 +84,6 @@ export function Bookshelf() {
   const [busy, setBusy] = useState(!!supabase);
   const [offline, setOffline] = useState(false);
   const lastUser = useRef<string | null>(null);
-  const nextId = useRef(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
@@ -115,7 +117,7 @@ export function Bookshelf() {
   async function save(title: string, photo: string | null, shared: boolean, partner: string) {
     if (!userId) {
       const book = {
-        ...starter, id: String(++nextId.current), title, cover_url: photo, is_shared: shared,
+        ...starter, id: String(++nextLocalBookId), title, cover_url: photo, is_shared: shared,
       };
       setLocal(books => [...books, book]);
       setCreating(false);
@@ -173,7 +175,9 @@ export function Bookshelf() {
           return (
             <View key={book.id} style={styles.item}>
               <Pressable style={styles.cover} accessibilityRole="button" accessibilityLabel={book.title}
-                onPress={() => router.push({ pathname: '/book', params: { title: book.title } })}>
+                onPress={() => router.push({ pathname: '/book', params: {
+                  id: book.id, title: book.title, local: book.created_by === 'local' ? '1' : '0',
+                } })}>
                 <Text style={styles.title}>{book.title}</Text>
                 <Cover photo={photos[book.id] ?? book.cover_url} />
               </Pressable>
