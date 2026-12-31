@@ -1,17 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
+import { BookReader } from '../features/canvas/BookReader';
 
 export default function BookScreen() {
-  const { title } = useLocalSearchParams<{ title: string }>();
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#fffaf0', padding: 24 }}>
-      <Pressable accessibilityRole="button" onPress={() => router.dismissTo('/')}>
-        <Text style={{ fontSize: 18, paddingVertical: 12 }}>Close</Text>
-      </Pressable>
-      <Text style={{ fontFamily: 'Georgia', fontSize: 30, textAlign: 'center', marginTop: 40 }}>
-        {title}
-      </Text>
-    </SafeAreaView>
-  );
+  const { id, title, local } = useLocalSearchParams<{ id: string; title: string; local: string }>();
+  if (!id) return <Redirect href="/" />;
+  return <>
+    <Stack.Screen options={{ gestureEnabled: false }} />
+    <BookReader key={id} bookId={id} title={title} local={local === '1'} close={() => router.dismissTo('/')} />
+  </>;
 }
