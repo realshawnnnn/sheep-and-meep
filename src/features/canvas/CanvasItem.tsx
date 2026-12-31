@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useRotationGesture } from 'react-native-gesture-handler';
 import { cardSize, frame, overlaps, type Size } from './geometry';
-import { Media } from './Media';
+import { Media } from '../media/Media';
 import type { Item, Pose } from './pages';
 
 type Props = {
   item: Item; items: Item[]; size: Size; edit: boolean; locked: boolean; active: boolean; front: boolean;
+  entry: Set<string>;
   onTap: () => void; onMove: (pose: Pose) => void;
 };
 
-export function CanvasItem({ item, items, size, edit, locked, active, front, onTap, onMove }: Props) {
+export function CanvasItem({ item, items, size, edit, locked, active, front, entry, onTap, onMove }: Props) {
   const [draft, setDraft] = useState<Pose | null>(null);
   const start = frame(item, size);
   const position = draft ?? start;
@@ -46,7 +47,7 @@ export function CanvasItem({ item, items, size, edit, locked, active, front, onT
   });
   const gestures = useCompetingGestures(pan, rotate);
   const content = <View pointerEvents="none" style={[styles.photo, front && styles.selected]}>
-    <Media item={item} active={active} />
+    <Media item={item} active={active} entry={entry} />
   </View>;
   return <View style={[styles.item, card, {
     left: position.x_pct * size.width / 100 - card.width / 2,
