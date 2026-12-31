@@ -1,4 +1,6 @@
 import { supabase, type Database } from '../../lib/supabase';
+import { starter } from '../bookshelf/books';
+import { validateCaption } from '../media/captions';
 
 type Tables = Database['public']['Tables'];
 export type Item = Tables['items']['Row'];
@@ -8,8 +10,24 @@ export type Page = Pick<Tables['pages']['Row'], 'id' | 'page_index'> & { items: 
 
 const localBooks = new Map<string, Page[]>();
 
+export function localItem(pageId: string, mediaType: 'photo' | 'video', uri: string | null, caption: string | null): Item {
+  return {
+    id: `${pageId}-${Date.now()}`, page_id: pageId, media_type: mediaType,
+    preview_url: mediaType === 'photo' ? uri : null, original_url: uri,
+    caption: validateCaption(caption), x_pct: 50, y_pct: 50, rotation: 0, z_index: 0,
+    upload_status: 'pending', upload_etag: null, created_by: 'local', created_at: new Date().toISOString(),
+  };
+}
+
+function starterPages(): Page[] {
+  return (['photo', 'video'] as const).map((type, page_index) => {
+    const id = `starter-${type}`;
+    return { id, page_index, items: [{ ...localItem(id, type, null, null), id: `fixture-${type}` }] };
+  });
+}
+
 export function sessionPages(bookId: string) {
-  return localBooks.get(bookId) ?? [];
+  return localBooks.get(bookId) ?? (bookId === starter.id ? starterPages() : []);
 }
 
 export function keepSessionPages(bookId: string, pages: Page[]) {

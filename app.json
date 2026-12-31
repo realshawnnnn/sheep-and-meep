@@ -27,7 +27,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo for your book cover.",
+          "photosPermission": "Choose photos and videos for your books and a photo for each cover.",
           "cameraPermission": false,
           "microphonePermission": false
         }
