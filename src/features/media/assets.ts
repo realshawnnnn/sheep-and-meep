@@ -2,13 +2,13 @@ import type { Item } from '../canvas/pages';
 
 export const previewSeconds = 5;
 
-export function canRemoveFromIPhone(item: Pick<Item, 'upload_status' | 'upload_etag'>) {
+export function hasVerifiedUpload(item: Pick<Item, 'upload_status' | 'upload_etag'>) {
   return item.upload_status === 'verified' && !!item.upload_etag?.trim();
 }
 
 export function uploadLabel(item: Item) {
   if (item.upload_status === 'failed') return 'Failed';
-  return item.upload_status === 'uploaded' || canRemoveFromIPhone(item) ? 'Uploaded' : 'Pending';
+  return item.upload_status === 'uploaded' || hasVerifiedUpload(item) ? 'Uploaded' : 'Pending';
 }
 
 // A Live Photo's original still and its motion object share one immutable key prefix.

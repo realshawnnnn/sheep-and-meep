@@ -1,0 +1,16 @@
+Pod::Spec.new do |s|
+  s.name = 'StickerVision'
+  s.version = '1.0.0'
+  s.summary = 'On-device foreground extraction for Sheep & Meep stickers'
+  s.homepage = 'https://github.com/realshawnnnn/sheep-and-meep'
+  s.license = { :type => 'MIT' }
+  s.author = 'Sheep & Meep'
+  s.source = { :git => 'https://github.com/realshawnnnn/sheep-and-meep.git' }
+  s.platform = :ios, '17.0'
+  s.swift_version = '5.9'
+  s.static_framework = true
+  s.dependency 'ExpoModulesCore'
+  s.frameworks = 'Vision', 'CoreImage', 'ImageIO'
+  s.source_files = '*.swift'
+  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
+end

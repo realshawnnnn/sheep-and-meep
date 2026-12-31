@@ -2,7 +2,7 @@
 
 ## Goal
 
-Page through compressed photos and short video clips in Sheep & Meep. Open full-resolution originals on the second tap, play Live Photo motion once per page entry, and protect the iPhone copy until the upload has been verified.
+Page through compressed photos and short video clips in Sheep & Meep. Open full-resolution originals on the second tap, play Live Photo motion once per page entry, and retain the iPhone copy after upload.
 
 ## Decision / Trade-off
 
@@ -13,10 +13,12 @@ Page through compressed photos and short video clips in Sheep & Meep. Open full-
 
 ## Edge Cases Handled
 
-- **Upload gate.** The viewer shows Uploaded, Pending or Failed. Only `verified` with a nonblank `upload_etag` unlocks Remove from iPhone. The native stub performs no deletion. A failed transfer clears the ETag. Retry requests fresh authorization while the original request is available in memory. Missing files or authorization produce an unavailable message.
-- **Five-second fallback.** Only active canvas clips with a known duration of at most five seconds autoplay, muted. Longer video previews stay paused. Missing or unusable Live Photo motion falls back to the still. Returning to a page starts a new entry. Opening and closing the viewer on the same page preserves the canvas entry.
+- **Upload status.** The viewer shows Uploaded for legacy `uploaded` rows or `verified` with a nonblank `upload_etag`. A failed transfer clears the ETag. Retry requests fresh authorization while the original request is available in memory. Uploads leave the photo library untouched.
+- **Viewer layout.** The dark viewer reserves the top-left corner for Close. Full media and native video controls sit between the header and the caption, status, Retry and Download footer.
+- **Video covers.** The editor, shelf cards and reader cover preview play a muted loop of the first ten seconds, or the entire clip if shorter. Visible shelf cards mount an Expo video player. Scrolling a card out of view or leaving the shelf unmounts its player and removes the playback listeners. Cover videos are session-local.
+- **Five-second preview.** Active canvas videos loop silently for the first five seconds or the full clip if shorter. The canvas prefers the prepared preview and can use the original when the preview is missing. Live Photo motion plays once per entry only when its known duration is at most five seconds. Missing or unusable motion falls back to the still. Returning to a page starts a new entry. Opening and closing the viewer on the same page preserves the canvas entry.
 - **Cache and offline access.** Expo FileSystem caches downloads by immutable URL path and shares simultaneous downloads. Signed query parameters stay out of filenames. Local URIs bypass R2. Missing bucket configuration disables relative remote reads. Unavailable originals disable redownload or surface an error. Successful redownload stages the original or both paired resources in the app cache.
-- **Windows and iOS.** The app uses ordinary image and video playback. Native PHLivePhoto pairing, PHPhotoLibrary import and camera-roll deletion remain gated for v2 pending TestFlight verification.
+- **Windows and iOS.** The app uses ordinary image and video playback. Native PHLivePhoto pairing and PHPhotoLibrary import remain pending TestFlight verification.
 
 ## Codex Model Used
 
@@ -33,4 +35,4 @@ Codex based on GPT-6. The session did not expose a specific model variant or rea
 
 - Apply the migration and supply a trusted signing callback and prepared media to the upload entry point. The current app has no signing service or video trimming pipeline. Verify the first five seconds of each prepared clip against its original.
 - Test private reads, expired signatures, partial uploads and retries against R2. Retry currently depends on the original in-memory request.
-- Verify Live Photo playback and paired export on an iPhone. Before enabling deletion, confirm the remote objects and local asset identity against the current library entry.
+- Verify Live Photo playback and paired export on an iPhone. Check short and long video covers, scrolling in both directions, and the viewer footer with a long caption.

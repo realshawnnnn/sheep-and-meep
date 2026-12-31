@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/typography';
 import type { Item } from '../canvas/pages';
 import { motionKey, previewSeconds } from './assets';
 import { viewAsset } from './r2';
@@ -29,8 +30,8 @@ function Missing() {
   return <View style={styles.missing}><Text style={styles.label}>Media unavailable</Text></View>;
 }
 
-function Clip({ uri, full, entry, itemId, onError }: {
-  uri: string; full: boolean; entry?: Set<string>; itemId: string; onError?: () => void;
+function Clip({ uri, full, entry, itemId, onError, loopSeconds = previewSeconds }: {
+  uri: string; full: boolean; entry?: Set<string>; itemId: string; onError?: () => void; loopSeconds?: number;
 }) {
   const preview = !full && !entry;
   const player = useVideoPlayer(uri, initial => {
@@ -62,7 +63,7 @@ function Clip({ uri, full, entry, itemId, onError }: {
     const status = player.addListener('statusChange', ready);
     const end = player.addListener('playToEnd', () => { if (entry) setFinished(true); });
     const progress = preview ? player.addListener('timeUpdate', ({ currentTime }) => {
-      if (currentTime >= previewSeconds) player.currentTime = 0;
+      if (currentTime >= loopSeconds) player.currentTime = 0;
     }) : undefined;
     ready();
     return () => {
@@ -70,10 +71,16 @@ function Clip({ uri, full, entry, itemId, onError }: {
       end.remove();
       progress?.remove();
     };
-  }, [player, full, entry, itemId, onError, preview]);
+  }, [player, full, entry, itemId, onError, preview, loopSeconds]);
   if (finished) return entry ? null : <Missing />;
   return <VideoView player={player} style={entry ? StyleSheet.absoluteFill : styles.fill}
     nativeControls={full} contentFit={full ? 'contain' : 'cover'} />;
+}
+
+export function CoverVideo({ uri, active }: { uri: string; active: boolean }) {
+  return <View pointerEvents="none" style={styles.coverVideo}>
+    {active && <Clip key={uri} uri={uri} itemId={uri} full={false} loopSeconds={10} />}
+  </View>;
 }
 
 function Motion({ item, entry, full }: { item: Item; entry: Set<string>; full: boolean }) {
@@ -111,6 +118,7 @@ export function Media({ item, full = false, active = true, entry }: {
 }
 
 const styles = StyleSheet.create({
+  coverVideo: { width: '100%', aspectRatio: 1, overflow: 'hidden', borderRadius: 6, backgroundColor: '#00000020' },
   fill: { width: '100%', height: '100%' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e9dfcc' },
   label: { color: '#514b40', textAlign: 'center' },

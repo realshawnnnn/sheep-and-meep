@@ -8,12 +8,12 @@ Create a book from the bookshelf. Give new media an optional caption of up to 10
 
 New books start with no pages. Local edits survive reopening the reader during the session.
 
-In **Edit / Arrange**, enter a caption and choose **Add media** to select a photo or video. The picker adds an item to the local page. A video uses its original in the viewer and has no canvas preview until a five-second clip is prepared. The existing remote upload function accepts a saved item and prepared files. It validates the caption before starting a transfer. The app still needs a signing callback and prepared assets for remote uploads.
+In **Edit / Arrange** on a local page, choose **Add media** to select a photo or video, then enter an optional caption. The picker adds an item to the local page. A video uses its original in the viewer and loops the first five seconds of that file on the canvas when a prepared clip is unavailable. The remote upload function accepts a saved item and prepared files. It validates the caption before starting a transfer. The app still needs a signing callback, prepared assets and a remote upload entry point.
 
 ## Edge Cases Handled
 
 - **Empty captions.** Empty and whitespace-only input becomes `null` after validation. Other captions retain their spaces.
-- **100 characters.** The counter and client guard count Unicode code points, including spaces, to match PostgreSQL `char_length`. A single emoji such as 😀 counts once. The field keeps overlong text available for correction and disables Add media until the count returns to 100 or less. The upload guard also rejects overlong captions on retries.
+- **100 characters.** The counter and client guard count Unicode code points, including spaces, to match PostgreSQL `char_length`. A single emoji such as 😀 counts once. The native field also applies `maxLength={100}`. Check emoji input on iOS because native length limits may count a sequence differently. The upload guard rejects overlong captions on retries.
 - **Offline use.** Users can create local books without Supabase. Missing configuration stops remote uploads before writes or transfers. Remote books retain their existing session-only handling on connection failure.
 - **Migrations.** Task 5 applied neither `20261231000000_mvp_schema.sql` nor `20261231000001_verified_upload.sql`. Hosted application of the base schema remains unverified. The Task 4 verified-upload migration remains unapplied to the target database. Its status and ETag constraints require that migration.
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text, typography } from '../../components/typography';
 import type { Item } from '../canvas/pages';
 import { uploadLabel } from './assets';
 import { canRedownload, redownload } from './device';
@@ -38,9 +39,9 @@ export function MediaActions({ item, retry, saving }: { item: Item; retry: () =>
 }
 
 const styles = StyleSheet.create({
-  actions: { paddingHorizontal: 8, paddingBottom: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
-  button: { minHeight: 44, justifyContent: 'center' },
-  text: { color: '#fffaf0', fontWeight: '600', fontSize: 15 },
+  actions: { paddingHorizontal: 10, paddingVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
+  button: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  text: { ...typography.bold, color: '#fffaf0', fontSize: 15 },
   disabled: { opacity: 0.5 },
 });

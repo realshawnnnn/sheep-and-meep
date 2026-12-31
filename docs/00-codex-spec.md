@@ -11,7 +11,7 @@ Treat this file as authoritative. Do **not** invent endpoints, libraries, databa
 ## 2. Core User Flows & Non-Negotiable Rules
 - **Bookshelf & Cover:**
   - The bookshelf opens with the user's books. An empty shelf offers **New book**.
-  - Closing/exiting a book returns to the bookshelf where users can view, create (custom name + cover photo), or delete books[cite: 1].
+  - Closing/exiting a book returns to the bookshelf where users can view, create (custom name + cover photo or video), or delete books[cite: 1].
 - **Permissions & Mutual Delete:**
   - Book creators choose whether to add the other user as a collaborator[cite: 1].
   - Solo books: creator-only access/deletion[cite: 1].
@@ -26,7 +26,7 @@ Treat this file as authoritative. Do **not** invent endpoints, libraries, databa
   - New uploads support a **100-character max** caption[cite: 1].
   - Videos preview only the **first 5 seconds** on the canvas[cite: 1].
   - Live Photos autoplay on initial page entry (paired still + short clip slot in schema; stub/fallback cleanly if native bridging is deferred)[cite: 1].
-  - **Gated "Remove from iPhone":** Only unlock after verified upload confirmation (ETag/checksum/status); support redownloading to iPhone[cite: 1].
+  - **Upload verification:** Retain the iPhone copy, verify uploads with ETag and status checks, and support redownloading originals.
 
 ## 3. Stack & Local Cache Boundaries
 - **Client:** React Native + Expo, TypeScript, `react-native-gesture-handler`, `react-native-reanimated`, `expo-sqlite`, `expo-file-system`[cite: 1].

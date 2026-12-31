@@ -10,9 +10,23 @@ View mode uses a vertical, paging-enabled FlatList. Edit / Arrange replaces that
 
 The canvas uses the existing pages and items tables. Local bookshelf books keep typed pages in memory by book ID across reader opens. A transport failure on a remote book switches the open reader to session-only changes and displays their lifetime. Reopening reads the server again. Database rejections surface an error and a rejected layout write restores the previous state. Edit / Arrange supports pinch-resizing and deleting the selected page item.
 
+## Page text and Apple stickers
+
+In Edit / Arrange, tap **Add text** beside the media **+**, enter multiline text or emoji and tap **Save**. The layer starts at the page center. Tap it to select it, then use **Edit text** or the trash icon. Drag with one finger, rotate with two fingers or pinch to resize. Text can grow beyond 2× until its rotated selection reaches the page edges. The usual minimum is 0.6×, with smaller scales allowed when needed to fit long text. Text sits above stickers and media. It bypasses the media overlap limit, the 100-character caption editor and the full-screen viewer.
+
+**Add text** opens a compact editor over the current page and stays available when a box is selected. Each new box has its own position, rotation and scale. The first starts in the center and subsequent boxes are staggered down the page. Use **Edit text** beside the trash icon to change the selected box. In Arrange mode, the touch area extends around short text. Twist and spread two fingers to rotate and resize text in one gesture.
+
+The text editor previews the selected color and font against the current page tint as you type. Expand **Text color** for the same hue, saturation, lightness and six-digit hex controls as book covers. Incomplete or invalid hex entries leave the last valid color in place. Each box uses its own settings. The reader loads 16 bundled Google Fonts at regular weight alongside the iOS system default, Avenir Next, Georgia, Snell Roundhand and Courier New.
+
+Text, font, color, percentage-based position, rotation and scale live in memory by book and page. Reopening a book in the same JavaScript session retains text. Reloading or restarting clears it, including on shared books. Collaborators cannot see each other's text layers.
+
+Text fields preserve Unicode emoji sequences, including skin tones, flags and joined emoji. The app ignores non-string input and strips the U+FFFC attachment marker. An attachment-only value keeps the previous text. Apple stickers and Memoji delivered as images require native attachment handling. The app accepts plain text from the system keyboard and has no direct Apple sticker drawer integration.
+
+**TestFlight verification pending** — On iPhone, try the system emoji keyboard and sticker drawer in page text, captions and titles. Check whether iOS offers the drawer and how it delivers stickers. Verify that unsupported attachments leave the editor usable and that multiline emoji fit inside the selection at both pinch limits and after rotation.
+
 ## DIY stickers
 
-In Edit / Arrange, open **Stickers** on a page or an editable bookshelf cover. **Create sticker** imports a PNG or WebP from Files or picks a photo. The checkerboard shows transparency. Erase and Restore paint a mask with three brush sizes. Restore reveals the source pixels, including their original alpha. The editor limits the longest edge to 1024 pixels and saves a transparent PNG to the shared tray.
+The reader no longer opens the sticker tray. Existing page stickers remain editable in Edit / Arrange. The standalone tray's **Create sticker** action imports a PNG or WebP from Files or picks a photo. The checkerboard shows transparency. Erase and Restore paint a mask with three brush sizes. Restore reveals the source pixels, including their original alpha. The editor limits the longest edge to 1024 pixels and saves a transparent PNG to the shared tray.
 
 The tray and placements live in memory for the JavaScript session. Each placement has its own pose, keyed by book and page or by book cover. Reopening a book in the same session retains its stickers. Restarting the app clears them. Sticker creation and placement use local state even for remote books.
 
@@ -22,7 +36,9 @@ The cover reserves the full title region, including wrapped lines. The measured 
 
 **Remove Background** calls `extractSubject(uri)` on demand for a photo or imported file. During extraction the editor disables the brushes, save and back controls. A successful cutout applies its alpha to the existing mask, preserving earlier erasures. Restore still paints from the original image. A failed extraction leaves the image and brush edits intact and offers manual editing.
 
-The TypeScript adapter looks for an optional iOS Expo module named `StickerVision`. This repo currently has no native implementation or server/Edge endpoint. The button therefore shows the manual fallback in the current app. Automatic extraction requires implementing the iOS Vision module and rebuilding with EAS. The module must return a local URI for a transparent PNG aligned with the original image at its full dimensions. No image is sent to a server.
+The optional `StickerVision` Expo module lives in `modules/sticker-vision/ios/StickerVisionModule.swift`. It requires iOS 17 or later and uses Vision on device to extract all foreground subjects. It writes a full-frame transparent PNG to the app cache, aligned with the source pixels. The editor reads its alpha at the 1024-pixel limit and removes the temporary file after decoding. If the module is missing, the OS is unsupported or extraction fails, the editor offers Erase and Restore.
+
+The plugin at `modules/sticker-vision/app.plugin.js` sets the minimum `ios.deploymentTarget` to 17.0 during Expo prebuild. Expo applies it to the app target and Podfile properties. Including the module requires a new EAS iOS build.
 
 ## Edge Cases Handled
 
@@ -40,7 +56,11 @@ Codex based on GPT-6. The session did not expose a more specific model identifie
 
 ## Verification / Proof
 
-Sticker checks passed with `npx tsc --noEmit` and 1,512 Node geometry cases covering square and tall viewports, seven rotations, three scales and nine starting positions. Device and TestFlight sticker behavior remain unverified.
+**StickerVision verification.** TypeScript, Expo typecheck, lint on the changed files and Swift syntax parsing passed. Expo autolinking found the module and prebuild introspection reported iOS 17.0 in the Podfile properties. The iOS bundle built on Windows. Simulator launch requires `xcrun simctl`. Native compilation and device behavior remain unverified. Project-wide lint reported four errors in `Bookshelf.tsx`.
+
+**TestFlight verification pending.** On an iPhone running iOS 17 or later, try Remove Background on a rotated photo and a transparent PNG. Check alignment, earlier erasures and Restore against the original pixels. Save a sticker from a large photo and check that its longest edge is 1024 pixels. Try an image with no foreground subject and verify that the manual brushes retain prior edits.
+
+Earlier sticker checks passed with `npx tsc --noEmit` and 1,512 Node geometry cases covering square and tall viewports, seven rotations, three scales and nine starting positions.
 
 - Passed TypeScript with `npx tsc --noEmit` and `npx @expo/agent-cli typecheck`. Expo lint also passed.
 - A Node check exercised the production geometry functions across four viewport sizes, six rotations and three center positions. All 288 corner-in-bounds checks and eight identical/disjoint overlap checks passed.

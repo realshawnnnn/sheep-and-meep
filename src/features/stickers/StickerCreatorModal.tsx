@@ -1,18 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text, typography } from '../../components/typography';
 import { requireOptionalNativeModule } from 'expo';
 import { getDocumentAsync } from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
 import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from 'expo-image-picker';
 import { BlendMode, Canvas, Image, ImageFormat, Path, Skia, StrokeCap, type SkImage } from '@shopify/react-native-skia';
 
-type StickerVision = { extractSubject(uri: string): Promise<string> };
+type StickerVision = { extractSubject(uri: string): Promise<string | null> };
 
 export async function extractSubject(uri: string): Promise<string> {
-  // The future iOS module must return a full-frame transparent PNG aligned with the source.
   const vision = requireOptionalNativeModule<StickerVision>('StickerVision');
-  if (!vision) throw new Error('Vision unavailable');
+  if (typeof vision?.extractSubject !== 'function') throw new Error('Vision unavailable');
   const cutout = await vision.extractSubject(uri);
-  if (!cutout || cutout === uri) throw new Error('Missing cutout');
+  if (!cutout?.startsWith('file:///') || cutout === uri) throw new Error('Missing cutout');
   return cutout;
 }
 
@@ -50,7 +51,18 @@ async function openImage(uri: string) {
   }
 
   async function removeBackground() {
-    const cutout = await decode(await extractSubject(uri));
+    const cutoutUri = await extractSubject(uri);
+    const cutout = await decode(cutoutUri).finally(() => {
+      // Skia has loaded the encoded bytes. The editor only needs the resulting alpha.
+      try {
+        const file = new File(cutoutUri);
+        if (file.parentDirectory.uri === Paths.cache.uri && file.name.startsWith('StickerVision-')) {
+          file.delete();
+        }
+      } catch {
+        // iOS can reclaim the temporary PNG from the cache.
+      }
+    });
     if (cutout.width() !== source.width() || cutout.height() !== source.height()) {
       throw new Error('Misaligned cutout');
     }
@@ -183,21 +195,31 @@ export function StickerCreatorModal({ save, cancel }: { save: (uri: string) => v
     }
   }
 
-  return <>
-    <Control label="Back to stickers" disabled={busy} onPress={cancel} />
+  return <View style={styles.container}>
+    <View style={styles.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to stickers"
+        accessibilityState={{ disabled: busy }} disabled={busy} onPress={cancel} style={styles.backButton}>
+        <Text style={styles.backArrow}>‹</Text>
+      </Pressable>
+    </View>
     {editor ? <BrushEditor editor={editor} save={save} busy={busy} setBusy={setBusy} /> : <View style={styles.area}>
       <Control label="Import PNG or WebP" disabled={busy} onPress={() => pick(true)} />
       <Control label="Choose photo" disabled={busy} onPress={() => pick(false)} />
     </View>}
-  </>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { height: 52, marginLeft: -16, justifyContent: 'center' },
+  backButton: { width: 44, height: 44,
+    alignItems: 'center', justifyContent: 'center' },
+  backArrow: { color: '#243c35', fontSize: 38, lineHeight: 42 },
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   control: { backgroundColor: '#fffaf0', paddingHorizontal: 14, borderRadius: 22, minHeight: 44,
     alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: '#b7d4c5' },
   disabled: { opacity: 0.55 },
-  label: { color: '#243c35', fontWeight: '600', fontSize: 16 },
+  label: { ...typography.bold, color: '#243c35', fontSize: 16 },
 });

@@ -2,6 +2,7 @@
   "expo": {
     "name": "sheep-and-meep",
     "slug": "sheep-and-meep",
+    "scheme": "sheepandmeep",
     "version": "1.0.0",
     "platforms": [
       "ios"
@@ -22,12 +23,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose photos and videos for your books and a photo for each cover.",
+          "photosPermission": "Choose photos and videos for your book covers and scrapbook pages.",
           "cameraPermission": false,
           "microphonePermission": false
         }
       ],
-      "expo-video"
+      "expo-video",
+      "./modules/sticker-vision/app.plugin.js",
+      "expo-font",
+      "expo-splash-screen"
     ],
     "extra": {
       "eas": {

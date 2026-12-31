@@ -1,4 +1,5 @@
 import { supabase, type Database } from '../../lib/supabase';
+import { validHexColor } from '../../components/color';
 
 type Tables = Database['public']['Tables'];
 
@@ -18,7 +19,7 @@ function lightTint(color: string) {
 export function coverFor(value?: string) {
   const preset = covers.find(cover => cover.name === value || cover.color === value);
   if (preset) return preset;
-  if (value && /^#[0-9a-f]{6}$/i.test(value)) return { name: value, color: value, page: lightTint(value) };
+  if (value && validHexColor(value)) return { name: value, color: value, page: lightTint(value) };
   return covers[0];
 }
 
@@ -54,9 +55,19 @@ export async function createBook(userId: string, title: string, collaborator: st
 }
 
 export async function updateBookTitle(book: Book, userId: string, title: string) {
+  return updateBookTitleById(book.id, userId, title);
+}
+
+export async function updateBookTitleById(bookId: string, userId: string, title: string) {
   if (!supabase) throw new Error('Supabase unavailable');
   const { error } = await supabase.from('books').update({ title })
-    .eq('id', book.id).eq('created_by', userId).select('id').single();
+    .eq('id', bookId).eq('created_by', userId).select('id').single();
+  if (error) throw error;
+}
+
+export async function addBookCollaborator(bookId: string, collaborator: string) {
+  if (!supabase) throw new Error('Supabase unavailable');
+  const { error } = await supabase.from('book_collaborators').insert({ book_id: bookId, user_id: collaborator });
   if (error) throw error;
 }
 

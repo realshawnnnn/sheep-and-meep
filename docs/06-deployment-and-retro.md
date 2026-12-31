@@ -2,14 +2,14 @@
 
 ## Goal
 
-Prepare the two-user iOS app for a production TestFlight build from Windows. The outstanding release configuration is the Apple bundle identifier. The EAS project ID is present, but the repository does not identify the Apple App ID to use.
+Prepare the two-user iOS app for a production TestFlight build from Windows. The repository specifies `com.swats.sheepandmeep` and a linked EAS project. Confirm the Apple App ID and signing setup against the intended team before building.
 
 ## Decision / Trade-off
 
 - Use Expo Build and Expo Submit in the cloud so the release operator can work without a local Mac or Xcode. In `eas.json`, development and preview use internal distribution. Production uses store distribution by default, remote build numbering and automatic increments. The production submit profile uses EAS defaults.
 - Before building, set `expo.ios.bundleIdentifier` in `app.json` to the identifier confirmed for the Apple Developer team and App Store Connect record. Confirm access to the linked Expo project, signing credentials and the three public values in the EAS production environment. Then run `npx eas-cli@latest build --platform ios --profile production`. After a successful build, use `npx eas-cli@latest submit --platform ios --profile production` and select that build.
 - Each TestFlight build expires 90 days after upload. Plan a replacement build for both testers before expiry. Supabase stores the metadata and R2 stores the media independently of the beta binary. [Apple TestFlight overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/)
-- Keep native `PHLivePhoto` pairing and `PHPhotoLibrary` import/deletion deferred. Redownload currently stages files in the app cache. The verified-upload gate controls the removal action, whose native implementation is still a stub.
+- Redownload stages files in the app cache. Native `PHLivePhoto` pairing and `PHPhotoLibrary` import remain deferred. Uploads leave the camera roll untouched.
 
 ## Edge Cases Handled
 
@@ -23,6 +23,16 @@ Prepare the two-user iOS app for a production TestFlight build from Windows. The
 Codex based on GPT-6. The session did not expose a model variant or reasoning tier.
 
 ## Verification / Proof
+
+**Pre-TestFlight audit on `feat/task-6-triage-retro`**
+
+- `npx tsc --noEmit`, Expo agent CLI typecheck and lint, and `git diff --check` passed. Both raw JSON and resolved Expo public config matched `platforms: ["ios"]`, `scheme: "sheepandmeep"` and `ios.bundleIdentifier: "com.swats.sheepandmeep"`. Updated the photo permission copy to include video covers and removed a duplicated generated ignore block.
+- Client references and local environment variable names matched the three documented public variables. No public signing-key, service-role or secret references were found. The local `.env` is ignored. EAS production values and Apple credentials remain unverified.
+- Source review confirmed Edit Shelves, the All Books filter, Assign to shelf, separate cover title and media areas, a safe-area submit footer, and the dark viewer's top-left close control and bottom caption and actions. The upload flow contains no Photos deletion prompt or action. Shared deletion still uses `set_delete_vote`. No migration or policy changed.
+- A Node harness with mocked player, FileSystem and HTTP passed 16 status/ETag combinations, five PUT/HEAD cases, three playback modes with listener cleanup, inactive cover rendering and four download cases. The cover loop seeks at ten seconds, the canvas at five, and the full viewer has no preview cutoff. The bookshelf gates player mounting on route focus and both scroll axes.
+- The iOS bundle passed. `smoke --ios` stopped at simulator boot because Windows lacks `xcrun simctl`. No EAS build, submission, device run, screenshot, hosted Auth, voting or live R2 verification was performed.
+- The app reads an existing Supabase session and has no sign-in screen. A fresh install without a session uses local books. The page media picker adds items only to local books. Initial remote upload still needs a saved item, prepared files and a trusted signing callback. Retry alone cannot start a new upload.
+- The working tree includes untracked app sources and the StickerVision module. Include these in the build source. `git diff --stat` covers tracked files only.
 
 **Executed on `feat/task-6-triage-retro`**
 
@@ -39,4 +49,4 @@ No EAS build or submission ran in Task 6. Apple signing, provisioning, TestFligh
 
 1. Confirm the intended Supabase project and reconcile the [MVP schema](../supabase/migrations/20261231000000_mvp_schema.sql) before rolling out the [verified-upload migration](../supabase/migrations/20261231000001_verified_upload.sql). With two real Auth sessions, verify solo isolation, shared access, concurrent delete votes and rejection of invalid verified rows.
 2. Connect the trusted signing callback and prepared media. Against live R2, compare PUT and HEAD ETags and byte lengths for each required object, check failure/retry behavior and redownload the original and paired clip.
-3. Install the same production build on both iPhones. Exercise shared voting, offline book creation, picker/caption limits, canvas gestures, five-second previews and redownload. Verify native paired playback, restore and local asset identity before implementing destructive removal.
+3. Install the same production build on both iPhones. Verify two distinct authenticated sessions, solo access, and shared request, cancellation, decline and mutual approval. Check the cover title, footer with the keyboard open, viewer with a long caption, video cover switching and scrolling, five-second canvas previews and original downloads. Confirm that uploads leave the library copy intact.
