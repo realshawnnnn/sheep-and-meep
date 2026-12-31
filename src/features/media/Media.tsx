@@ -96,9 +96,6 @@ export function Media({ item, full = false, active = true, entry }: {
     if (asset) setFailed(previous => previous.includes(asset) ? previous : [...previous, asset]);
   }
   const available = uri && asset && !failed.includes(asset);
-  if (item.created_by === 'local' && item.id === 'fixture-photo') {
-    return <View style={[styles.fill, styles.fixture, full && styles.fullFixture]} />;
-  }
   if (video) {
     if (!active) return <View style={styles.fill} />;
     return available ? <Clip key={uri} uri={uri} itemId={item.id}
@@ -115,8 +112,6 @@ export function Media({ item, full = false, active = true, entry }: {
 
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
-  fixture: { backgroundColor: '#b8c8bc' },
-  fullFixture: { backgroundColor: '#25332e' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e9dfcc' },
   label: { color: '#514b40', textAlign: 'center' },
 });

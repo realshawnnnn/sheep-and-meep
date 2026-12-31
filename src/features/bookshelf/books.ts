@@ -26,15 +26,6 @@ export type Book = Pick<Tables['books']['Row'], 'id' | 'title' | 'cover_url' | '
   requester: string | null;
 };
 
-export const starter: Book = {
-  id: 'starter',
-  title: 'Sheep & Meep',
-  cover_url: null,
-  is_shared: false,
-  created_by: 'local',
-  requester: null,
-};
-
 export async function loadBooks(userId: string): Promise<Book[]> {
   if (!supabase) throw new Error('Supabase unavailable');
   const [books, votes] = await Promise.all([

@@ -1,17 +1,29 @@
 import { useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import { getDocumentAsync } from 'expo-document-picker';
 import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from 'expo-image-picker';
 import { BlendMode, Canvas, Image, ImageFormat, Path, Skia, StrokeCap, type SkImage } from '@shopify/react-native-skia';
 
+type StickerVision = { extractSubject(uri: string): Promise<string> };
+
 export async function extractSubject(uri: string): Promise<string> {
-  // TODO: Replace the pass-through with iOS Vision foreground extraction in an EAS build.
-  return uri;
+  // The future iOS module must return a full-frame transparent PNG aligned with the source.
+  const vision = requireOptionalNativeModule<StickerVision>('StickerVision');
+  if (!vision) throw new Error('Vision unavailable');
+  const cutout = await vision.extractSubject(uri);
+  if (!cutout || cutout === uri) throw new Error('Missing cutout');
+  return cutout;
+}
+
+async function decode(uri: string) {
+  const source = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(uri));
+  if (!source) throw new Error('Unsupported image');
+  return source;
 }
 
 async function openImage(uri: string) {
-  const source = Skia.Image.MakeImageFromEncoded(await Skia.Data.fromURI(uri));
-  if (!source) throw new Error('Unsupported image');
+  const source = await decode(uri);
   const ratio = Math.min(1, 1024 / Math.max(source.width(), source.height()));
   const width = Math.max(1, Math.round(source.width() * ratio));
   const height = Math.max(1, Math.round(source.height() * ratio));
@@ -21,7 +33,7 @@ async function openImage(uri: string) {
     return value;
   }
   const original = surface();
-  const mask = surface();
+  let mask = surface();
   const result = surface();
   original.getCanvas().drawImageRect(source, Skia.XYWHRect(0, 0, source.width(), source.height()),
     Skia.XYWHRect(0, 0, width, height), Skia.Paint());
@@ -29,19 +41,37 @@ async function openImage(uri: string) {
   mask.getCanvas().clear(Skia.Color('white'));
   const alpha = Skia.Paint();
   alpha.setBlendMode(BlendMode.DstIn);
-  function preview() {
+  function preview(currentMask = mask) {
     const canvas = result.getCanvas();
     canvas.clear(Skia.Color('transparent'));
     canvas.drawImage(image, 0, 0);
-    canvas.drawImage(mask.makeImageSnapshot(), 0, 0, alpha);
+    canvas.drawImage(currentMask.makeImageSnapshot(), 0, 0, alpha);
     return result.makeImageSnapshot();
   }
-  return { width, height, mask, preview };
+
+  async function removeBackground() {
+    const cutout = await decode(await extractSubject(uri));
+    if (cutout.width() !== source.width() || cutout.height() !== source.height()) {
+      throw new Error('Misaligned cutout');
+    }
+    // Apply only the cutout alpha. Keep the original pixels and existing brush edits.
+    const next = surface();
+    const canvas = next.getCanvas();
+    canvas.drawImage(mask.makeImageSnapshot(), 0, 0);
+    canvas.drawImageRect(cutout, Skia.XYWHRect(0, 0, cutout.width(), cutout.height()),
+      Skia.XYWHRect(0, 0, width, height), alpha);
+    const updated = preview(next);
+    mask = next;
+    return updated;
+  }
+  return { width, height, get mask() { return mask; }, preview, removeBackground };
 }
 
 type Editor = Awaited<ReturnType<typeof openImage>>;
 
-function BrushEditor({ editor, save }: { editor: Editor; save: (uri: string) => void }) {
+function BrushEditor({ editor, save, busy, setBusy }: {
+  editor: Editor; save: (uri: string) => void; busy: boolean; setBusy: (busy: boolean) => void;
+}) {
   const [image, setImage] = useState<SkImage>(() => editor.preview());
   const [restore, setRestore] = useState(false);
   const [diameter, setDiameter] = useState(24);
@@ -60,7 +90,20 @@ function BrushEditor({ editor, save }: { editor: Editor; save: (uri: string) => 
     return path.build();
   }, [width, height]);
 
+  async function removeBackground() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      setImage(await editor.removeBackground());
+    } catch {
+      Alert.alert('Could not remove background', 'Your image and edits are intact. Use Erase and Restore to refine the sticker manually.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function paint(locationX: number, locationY: number) {
+    if (busy) return;
     const point = { x: locationX / scale, y: locationY / scale };
     const brush = Skia.Paint();
     brush.setAntiAlias(true);
@@ -78,7 +121,7 @@ function BrushEditor({ editor, save }: { editor: Editor; save: (uri: string) => 
   return <>
     <View style={styles.area} onLayout={({ nativeEvent }) => setArea(nativeEvent.layout)}>
       {scale > 0 && <View style={{ width, height, backgroundColor: 'white' }}
-        onStartShouldSetResponder={() => true}
+        onStartShouldSetResponder={() => !busy}
         onResponderGrant={({ nativeEvent: e }) => paint(e.locationX, e.locationY)}
         onResponderMove={({ nativeEvent: e }) => paint(e.locationX, e.locationY)}
         onResponderRelease={() => { last.current = null; }}
@@ -89,16 +132,17 @@ function BrushEditor({ editor, save }: { editor: Editor; save: (uri: string) => 
         </Canvas>
       </View>}
     </View>
+    <Control label={busy ? 'Removing background…' : 'Remove Background'} disabled={busy} onPress={removeBackground} />
     <View style={styles.row}>
-      <Control label="Erase" selected={!restore} onPress={() => setRestore(false)} />
-      <Control label="Restore" selected={restore} onPress={() => setRestore(true)} />
+      <Control label="Erase" disabled={busy} selected={!restore} onPress={() => setRestore(false)} />
+      <Control label="Restore" disabled={busy} selected={restore} onPress={() => setRestore(true)} />
     </View>
     <View style={styles.row}>
       <Text>Brush size</Text>
       {[10, 24, 48].map(value => <Control key={value} label={String(value)}
-        selected={diameter === value} onPress={() => setDiameter(value)} />)}
+        disabled={busy} selected={diameter === value} onPress={() => setDiameter(value)} />)}
     </View>
-    <Control label="Save sticker" selected onPress={() => {
+    <Control label="Save sticker" disabled={busy} selected onPress={() => {
       const png = editor.preview().encodeToBase64(ImageFormat.PNG);
       if (png) save('data:image/png;base64,' + png);
       else Alert.alert('Could not save this sticker');
@@ -110,7 +154,7 @@ function Control({ label, onPress, selected, disabled }: {
   label: string; onPress: () => void; selected?: boolean; disabled?: boolean;
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }}
-    disabled={disabled} onPress={onPress} style={[styles.control, selected && styles.selected]}>
+    disabled={disabled} onPress={onPress} style={[styles.control, selected && styles.selected, disabled && styles.disabled]}>
     <Text style={styles.label}>{label}</Text>
   </Pressable>;
 }
@@ -131,7 +175,7 @@ export function StickerCreatorModal({ save, cancel }: { save: (uri: string) => v
       if (result.canceled) return;
       const asset = result.assets[0];
       if (file && (!('name' in asset) || !/\.(png|webp)$/i.test(asset.name))) throw new Error('Unsupported file');
-      setEditor(await openImage(file ? asset.uri : await extractSubject(asset.uri)));
+      setEditor(await openImage(asset.uri));
     } catch {
       Alert.alert('Could not open this image', 'Choose a PNG, WebP or photo.');
     } finally {
@@ -141,7 +185,7 @@ export function StickerCreatorModal({ save, cancel }: { save: (uri: string) => v
 
   return <>
     <Control label="Back to stickers" disabled={busy} onPress={cancel} />
-    {editor ? <BrushEditor editor={editor} save={save} /> : <View style={styles.area}>
+    {editor ? <BrushEditor editor={editor} save={save} busy={busy} setBusy={setBusy} /> : <View style={styles.area}>
       <Control label="Import PNG or WebP" disabled={busy} onPress={() => pick(true)} />
       <Control label="Choose photo" disabled={busy} onPress={() => pick(false)} />
     </View>}
@@ -154,5 +198,6 @@ const styles = StyleSheet.create({
   control: { backgroundColor: '#fffaf0', paddingHorizontal: 14, borderRadius: 22, minHeight: 44,
     alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: '#b7d4c5' },
+  disabled: { opacity: 0.55 },
   label: { color: '#243c35', fontWeight: '600', fontSize: 16 },
 });

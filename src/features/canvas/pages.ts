@@ -1,5 +1,4 @@
 import { supabase, type Database } from '../../lib/supabase';
-import { starter } from '../bookshelf/books';
 import { validateCaption } from '../media/captions';
 
 type Tables = Database['public']['Tables'];
@@ -19,15 +18,8 @@ export function localItem(pageId: string, mediaType: 'photo' | 'video', uri: str
   };
 }
 
-function starterPages(): Page[] {
-  return (['photo', 'video'] as const).map((type, page_index) => {
-    const id = `starter-${type}`;
-    return { id, page_index, items: [{ ...localItem(id, type, null, null), id: `fixture-${type}` }] };
-  });
-}
-
 export function sessionPages(bookId: string) {
-  return localBooks.get(bookId) ?? (bookId === starter.id ? starterPages() : []);
+  return localBooks.get(bookId) ?? [];
 }
 
 export function keepSessionPages(bookId: string, pages: Page[]) {

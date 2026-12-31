@@ -20,7 +20,9 @@ New and moved stickers sit above media and earlier stickers. Drag, rotate and pi
 
 The cover reserves the full title region, including wrapped lines. The measured square photo area below it defines the sticker bounds. During each gesture and on release, the canvas clamps the rotated sticker’s axis-aligned bounding box inside that area. The layer also clips at the photo edges.
 
-The photo picker calls `extractSubject(uri)`, which currently returns the original URI for manual editing. Automatic subject extraction with iOS Vision is deferred to a native EAS build.
+**Remove Background** calls `extractSubject(uri)` on demand for a photo or imported file. During extraction the editor disables the brushes, save and back controls. A successful cutout applies its alpha to the existing mask, preserving earlier erasures. Restore still paints from the original image. A failed extraction leaves the image and brush edits intact and offers manual editing.
+
+The TypeScript adapter looks for an optional iOS Expo module named `StickerVision`. This repo currently has no native implementation or server/Edge endpoint. The button therefore shows the manual fallback in the current app. Automatic extraction requires implementing the iOS Vision module and rebuilding with EAS. The module must return a local URI for a transparent PNG aligned with the original image at its full dimensions. No image is sent to a server.
 
 ## Edge Cases Handled
 

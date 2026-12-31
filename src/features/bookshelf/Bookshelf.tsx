@@ -12,7 +12,7 @@ import { CanvasItem } from '../canvas/CanvasItem';
 import { useStickers } from '../stickers/session';
 import { StickerTrayModal } from '../stickers/StickerTrayModal';
 import { bookShadow, Tabletop } from '../Tabletop';
-import { coverFor, covers, createBook, deleteBook, loadBooks, starter, type Book, updateBookTitle } from './books';
+import { coverFor, covers, createBook, deleteBook, loadBooks, type Book, updateBookTitle } from './books';
 
 function Action({ label, onPress, disabled, pill = false }: {
   label: string;
@@ -58,36 +58,48 @@ function Cover({ photo, editing = false, children }: {
   );
 }
 
-function CoverStickers({ bookId, editing, photo }: {
-  bookId: string; editing: boolean; photo: string | null;
+function BookCover({ book, photo, color, editing, canCustomize, locked, startDrag, open, rename, changeColor }: {
+  book: Book; photo: string | null; color: string; editing: boolean; canCustomize: boolean; locked: boolean;
+  startDrag: () => void; open: () => void; rename: (title: string) => void; changeColor: (color: string) => void;
 }) {
-  const stickers = useStickers(bookId);
+  const stickers = useStickers(book.id);
+  const editable = editing && canCustomize && !locked;
   const [tray, setTray] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  if (!editing && selected) setSelected(null);
-  return <Cover photo={photo} editing={editing}>
-    {/* The entire photo box sits below the title, including multiline titles.
-        Frame clamps every rotated sticker box to this measured rectangle. */}
-    <View style={styles.stickerBounds} pointerEvents={editing ? 'box-none' : 'none'}
-      onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
-      {size.width > 0 && size.height > 0 && stickers.items().map(sticker =>
-        <CanvasItem key={sticker.id} sticker={sticker} size={size} edit={editing} locked={false}
-          front={editing && selected === sticker.id} onSelect={() => setSelected(sticker.id)}
-          onMove={pose => stickers.move(sticker.id, pose)} />)}
-    </View>
-    {editing && <View style={styles.stickerControls}>
-      <Action label="Stickers" pill onPress={() => setTray(true)} />
-      {selected && <IconButton icon="trash" label="Remove cover sticker" selected onPress={() => {
-        stickers.remove(selected);
-        setSelected(null);
-      }} />}
-    </View>}
-    {tray && editing && <StickerTrayModal close={() => setTray(false)} add={uri => {
+  if (!editable && selected) setSelected(null);
+  return <>
+    <Pressable style={[styles.cover, { backgroundColor: color }]} accessibilityRole="button"
+      accessibilityLabel={editing ? `Change cover photo for ${book.title}` : book.title}
+      disabled={locked} onLongPress={startDrag} onPress={open}>
+      <BookTitle book={book} editing={editing} enabled={canCustomize} save={rename} />
+      <Cover photo={photo} editing={editable}>
+        {/* The measured photo rectangle sits below the entire title, including wrapped lines. */}
+        <View style={styles.stickerBounds} pointerEvents={editable ? 'box-none' : 'none'}
+          onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
+          {size.width > 0 && size.height > 0 && stickers.items().map(sticker =>
+            <CanvasItem key={sticker.id} sticker={sticker} size={size} edit={editable} locked={false}
+              front={editable && selected === sticker.id} onSelect={() => setSelected(sticker.id)}
+              onMove={pose => stickers.move(sticker.id, pose)} />)}
+        </View>
+      </Cover>
+    </Pressable>
+    {editable && <>
+      <TextInput accessibilityLabel="Cover color hex" placeholder="#27473E" defaultValue={color}
+        maxLength={7} autoCapitalize="characters" onChangeText={changeColor} style={styles.colorInput} />
+      <View style={styles.row}>
+        <Action label="Stickers" pill onPress={() => setTray(true)} />
+        {selected && <IconButton icon="trash" label="Remove cover sticker" selected onPress={() => {
+          stickers.remove(selected);
+          setSelected(null);
+        }} />}
+      </View>
+    </>}
+    {tray && editable && <StickerTrayModal close={() => setTray(false)} add={uri => {
       setSelected(stickers.add(uri));
       setTray(false);
     }} />}
-  </Cover>;
+  </>;
 }
 
 async function pickPhoto(setPhoto: (uri: string) => void) {
@@ -203,7 +215,7 @@ function NewBook({ userId, save, close, busy }: {
 let nextLocalBookId = 0;
 
 export function Bookshelf() {
-  const [local, setLocal] = useState([starter]);
+  const [local, setLocal] = useState<Book[]>([]);
   const [remote, setRemote] = useState<Book[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -238,7 +250,6 @@ export function Bookshelf() {
         });
         return [...ordered, ...byId.values()];
       });
-      if (books.length) setLocal(current => current.filter(book => book.id !== starter.id));
       setOffline(false);
     } catch {
       setOffline(true);
@@ -253,8 +264,9 @@ export function Bookshelf() {
 
   async function save(title: string, photo: string | null, shared: boolean, partner: string, color: string) {
     if (!userId) {
-      const book = {
-        ...starter, id: String(++nextLocalBookId), title, cover_url: photo, is_shared: shared,
+      const book: Book = {
+        id: String(++nextLocalBookId), title, cover_url: photo, is_shared: shared,
+        created_by: 'local', requester: null,
       };
       setLocal(books => [...books, book]);
       setColors(current => ({ ...current, [book.id]: validHexColor(color) ? color : covers[0].color }));
@@ -353,11 +365,13 @@ export function Bookshelf() {
                 <IconButton icon="×" danger label={book.is_shared ? 'Request deletion' : 'Delete book'} disabled={locked}
                   onPress={() => confirmDelete(book, book.is_shared ? 'Request deletion' : 'Delete')} />
               </View>}
-              <Pressable style={[styles.cover, { backgroundColor: cover.color }]} accessibilityRole="button"
-                accessibilityLabel={editing ? `Change cover photo for ${book.title}` : book.title}
-                disabled={locked}
-                onLongPress={startDrag}
-                onPress={() => {
+              <BookCover book={book} photo={photo} color={cover.color} editing={editing}
+                canCustomize={canCustomize} locked={locked} startDrag={startDrag}
+                rename={title => { void rename(book, title); }}
+                changeColor={value => {
+                  if (validHexColor(value)) setColors(current => ({ ...current, [book.id]: value }));
+                }}
+                open={() => {
                   if (draggingBook) return;
                   if (editing) {
                     if (!canCustomize) return;
@@ -367,16 +381,7 @@ export function Bookshelf() {
                   router.push({ pathname: '/book', params: {
                     id: book.id, title: book.title, cover: cover.name, local: book.created_by === 'local' ? '1' : '0',
                   } });
-                }}>
-                <BookTitle book={book} editing={editing} enabled={canCustomize}
-                  save={title => { void rename(book, title); }} />
-                <CoverStickers bookId={book.id} photo={photo} editing={editing && canCustomize && !locked} />
-              </Pressable>
-              {editing && canCustomize && !locked && <TextInput accessibilityLabel="Cover color hex"
-                placeholder="#27473E" defaultValue={cover.color} maxLength={7} autoCapitalize="characters"
-                onChangeText={value => {
-                  if (validHexColor(value)) setColors(current => ({ ...current, [book.id]: value }));
-                }} style={styles.colorInput} />}
+                }} />
               {book.requester ? (
                 <>
                   <Text style={styles.badge}>Deletion requested</Text>
@@ -431,7 +436,6 @@ const styles = StyleSheet.create({
   },
   photo: { backgroundColor: '#e9dfcc', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   stickerBounds: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  stickerControls: { position: 'absolute', bottom: -42, flexDirection: 'row', alignItems: 'center', gap: 8 },
   image: { width: '100%', height: '100%' },
   photoOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000080' },

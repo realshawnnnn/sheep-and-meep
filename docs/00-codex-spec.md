@@ -10,7 +10,7 @@ Treat this file as authoritative. Do **not** invent endpoints, libraries, databa
 
 ## 2. Core User Flows & Non-Negotiable Rules
 - **Bookshelf & Cover:**
-  - Opening screen shows a closed hardcover book titled **"Sheep & Meep"** with a cover photo[cite: 1].
+  - The bookshelf opens with the user's books. An empty shelf offers **New book**.
   - Closing/exiting a book returns to the bookshelf where users can view, create (custom name + cover photo), or delete books[cite: 1].
 - **Permissions & Mutual Delete:**
   - Book creators choose whether to add the other user as a collaborator[cite: 1].
@@ -23,7 +23,6 @@ Treat this file as authoritative. Do **not** invent endpoints, libraries, databa
   - Enforce an overlap cap (bounding-box / snap-back threshold acceptable for MVP)[cite: 1].
   - View-mode two-tap rule: **tap #1 brings item to front (`z_index`)**, **tap #2 opens full-screen**[cite: 1].
 - **Media Rules:**
-  - Pre-loaded MVP items start with **no descriptions**[cite: 1].
   - New uploads support a **100-character max** caption[cite: 1].
   - Videos preview only the **first 5 seconds** on the canvas[cite: 1].
   - Live Photos autoplay on initial page entry (paired still + short clip slot in schema; stub/fallback cleanly if native bridging is deferred)[cite: 1].

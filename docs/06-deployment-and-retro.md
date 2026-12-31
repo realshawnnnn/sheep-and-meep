@@ -16,7 +16,7 @@ Prepare the two-user iOS app for a production TestFlight build from Windows. The
 - **Metro manifest HTTP 500.** Task 5 reported the error and Task 6 reproduced it. The server and bundler readiness probes succeeded, but the iOS manifest request returned `{"error":"UnexpectedServerError"}` before smoke could discover the entry bundle URL. The independent iOS export succeeded. For the next reproduction, start Metro with `EXPO_DEBUG=1` and capture the first server-side exception for that request. Use that exception to scope a fix and require a successful manifest response with a usable bundle URL before closing the issue.
 - **Windows simulator tooling.** The smoke run also failed at device boot because Windows lacks `xcrun simctl`. Resolving the manifest failure alone would still leave device launch and interaction to verify on iOS hardware.
 - **Hosted schema drift.** The target's base schema status is unknown. Task 4's verified-upload migration remains pending per Task 5. Compare the target's migration history and schema before applying missing files in order. The verified status and ETag constraint depend on the second migration.
-- **Offline or unconfigured app.** The local starter opens with session-only edits. Missing Supabase configuration stops remote uploads. Missing R2 bucket configuration disables relative media reads. Unavailable Live Photo motion falls back to the still.
+- **Offline or unconfigured app.** Local books use session-only edits. Missing Supabase configuration stops remote uploads. Missing R2 bucket configuration disables relative media reads. Unavailable Live Photo motion falls back to the still.
 
 ## Codex Model Used
 
@@ -39,4 +39,4 @@ No EAS build or submission ran in Task 6. Apple signing, provisioning, TestFligh
 
 1. Confirm the intended Supabase project and reconcile the [MVP schema](../supabase/migrations/20261231000000_mvp_schema.sql) before rolling out the [verified-upload migration](../supabase/migrations/20261231000001_verified_upload.sql). With two real Auth sessions, verify solo isolation, shared access, concurrent delete votes and rejection of invalid verified rows.
 2. Connect the trusted signing callback and prepared media. Against live R2, compare PUT and HEAD ETags and byte lengths for each required object, check failure/retry behavior and redownload the original and paired clip.
-3. Install the same production build on both iPhones. Exercise shared voting, offline starter access, picker/caption limits, canvas gestures, five-second previews and redownload. Verify native paired playback, restore and local asset identity before implementing destructive removal.
+3. Install the same production build on both iPhones. Exercise shared voting, offline book creation, picker/caption limits, canvas gestures, five-second previews and redownload. Verify native paired playback, restore and local asset identity before implementing destructive removal.
