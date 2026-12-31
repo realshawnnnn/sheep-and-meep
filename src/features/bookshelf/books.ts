@@ -1,0 +1,54 @@
+import { supabase, type Database } from '../../lib/supabase';
+
+type Tables = Database['public']['Tables'];
+export type Book = Pick<Tables['books']['Row'], 'id' | 'title' | 'cover_url' | 'is_shared' | 'created_by'> & {
+  requester: string | null;
+};
+
+export const starter: Book = {
+  id: 'starter',
+  title: 'Sheep & Meep',
+  cover_url: null,
+  is_shared: false,
+  created_by: 'local',
+  requester: null,
+};
+
+export async function loadBooks(userId: string): Promise<Book[]> {
+  if (!supabase) throw new Error('Supabase unavailable');
+  const [books, votes] = await Promise.all([
+    supabase.from('books').select('id,title,cover_url,is_shared,created_by').order('created_at'),
+    supabase.from('mutual_delete_votes').select('book_id,user_id').eq('vote', true),
+  ]);
+  if (books.error) throw books.error;
+  if (votes.error) throw votes.error;
+  return books.data.filter(book => book.is_shared || book.created_by === userId).map(book => ({
+    ...book,
+    requester: votes.data.find(vote => vote.book_id === book.id)?.user_id ?? null,
+  }));
+}
+
+export async function createBook(userId: string, title: string, collaborator: string | null) {
+  if (!supabase) throw new Error('Supabase unavailable');
+  const { data, error } = await supabase.from('books')
+    .insert({ title, created_by: userId }).select('id').single();
+  if (error) throw error;
+  if (collaborator) {
+    const result = await supabase.from('book_collaborators')
+      .insert({ book_id: data.id, user_id: collaborator });
+    if (result.error) throw new Error('Book created. Sharing could not be confirmed.');
+  }
+  return data.id;
+}
+
+export async function deleteBook(book: Book, userId: string, vote: boolean | null) {
+  if (!supabase) throw new Error('Supabase unavailable');
+  if (book.is_shared) {
+    const { error } = await supabase.rpc('set_delete_vote', { p_book_id: book.id, p_vote: vote });
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase.from('books').delete()
+    .eq('id', book.id).eq('created_by', userId).eq('is_shared', false).select('id').single();
+  if (error) throw error;
+}
