@@ -3,13 +3,18 @@
     "name": "sheep-and-meep",
     "slug": "sheep-and-meep",
     "version": "1.0.0",
-    "platforms": ["ios"],
+    "platforms": [
+      "ios"
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.swats.sheepandmeep"
+      "bundleIdentifier": "com.swats.sheepandmeep",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "plugins": [
       "expo-sqlite",

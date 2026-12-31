@@ -4,7 +4,7 @@ import { validateCaption } from '../media/captions';
 
 type Tables = Database['public']['Tables'];
 export type Item = Tables['items']['Row'];
-export type Pose = Pick<Item, 'x_pct' | 'y_pct' | 'rotation'>;
+export type Pose = Pick<Item, 'x_pct' | 'y_pct' | 'rotation' | 'scale'>;
 export type LayoutPatch = Partial<Pose & Pick<Item, 'z_index'>>;
 export type Page = Pick<Tables['pages']['Row'], 'id' | 'page_index'> & { items: Item[] };
 
@@ -14,7 +14,7 @@ export function localItem(pageId: string, mediaType: 'photo' | 'video', uri: str
   return {
     id: `${pageId}-${Date.now()}`, page_id: pageId, media_type: mediaType,
     preview_url: mediaType === 'photo' ? uri : null, original_url: uri,
-    caption: validateCaption(caption), x_pct: 50, y_pct: 50, rotation: 0, z_index: 0,
+    caption: validateCaption(caption), x_pct: 50, y_pct: 50, rotation: 0, scale: 1, z_index: 0,
     upload_status: 'pending', upload_etag: null, created_by: 'local', created_at: new Date().toISOString(),
   };
 }
@@ -64,6 +64,13 @@ export async function updateItem(item: Item, patch: LayoutPatch) {
   if (!supabase) throw new Error('Supabase unavailable');
   const { error } = await supabase.from('items').update(patch).eq('page_id', item.page_id)
     .eq('id', item.id).select('id').single();
+  if (error) throw error;
+}
+
+export async function removeItem(item: Item) {
+  if (!supabase) throw new Error('Supabase unavailable');
+  const { error } = await supabase.from('items').delete()
+    .eq('page_id', item.page_id).eq('id', item.id).select('id').single();
   if (error) throw error;
 }
 

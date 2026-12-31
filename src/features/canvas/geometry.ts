@@ -2,25 +2,33 @@ import type { Pose } from './pages';
 
 export type Size = { width: number; height: number };
 
-export function cardSize(size: Size) {
-  const width = Math.min(size.width, size.height) * 0.40;
+export const minScale = 0.6;
+export const maxScale = 2;
+
+export function cardSize(size: Size, scale = 1, sticker = false) {
+  if (sticker) {
+    const side = Math.min(size.width, size.height) * 0.28 * scale;
+    return { width: side, height: side };
+  }
+  const width = Math.min(size.width, size.height) * 0.40 * scale;
   return { width, height: width * 1.15 };
 }
 
-function extent(pose: Pose, size: Size) {
-  const card = cardSize(size);
+function extent(pose: Pose, size: Size, sticker = false) {
+  const card = cardSize(size, pose.scale ?? 1, sticker);
   const radians = pose.rotation * Math.PI / 180;
   const c = Math.abs(Math.cos(radians)), s = Math.abs(Math.sin(radians));
   return { width: card.width * c + card.height * s, height: card.width * s + card.height * c };
 }
 
-export function frame(pose: Pose, size: Size): Pose {
-  const box = extent(pose, size);
+export function frame(pose: Pose, size: Size, sticker = false): Pose {
+  const box = extent(pose, size, sticker);
   const padX = 50 * box.width / size.width, padY = 50 * box.height / size.height;
   return {
     x_pct: Math.max(padX, Math.min(100 - padX, pose.x_pct)),
     y_pct: Math.max(padY, Math.min(100 - padY, pose.y_pct)),
     rotation: pose.rotation % 360,
+    scale: Math.max(minScale, Math.min(maxScale, pose.scale ?? 1)),
   };
 }
 

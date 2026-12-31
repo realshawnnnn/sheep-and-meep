@@ -82,6 +82,7 @@ export type Database = {
           x_pct: number;
           y_pct: number;
           rotation: number;
+          scale: number;
           z_index: number;
           upload_status: UploadStatus;
           upload_etag: string | null;
@@ -98,6 +99,7 @@ export type Database = {
           x_pct?: number;
           y_pct?: number;
           rotation?: number;
+          scale?: number;
           z_index?: number;
           upload_status?: UploadStatus;
           upload_etag?: string | null;

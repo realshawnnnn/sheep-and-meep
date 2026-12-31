@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { retryUpload } from '../media/uploads';
-import { disconnected, insertPage, keepSessionPages, readPages, sessionPages, updateItem,
+import { disconnected, insertPage, keepSessionPages, readPages, removeItem, sessionPages, updateItem,
   type Item, type LayoutPatch, type Page } from './pages';
 
 export function useBookPages(bookId: string, local: boolean) {
@@ -49,7 +49,7 @@ export function useBookPages(bookId: string, local: boolean) {
       if (!sessionOnly) page = await insertPage(bookId, index);
     } catch (error) {
       if (!disconnected(error)) {
-        Alert.alert('Could not add this page', 'Reopen the book to refresh its pages.');
+        Alert.alert('Could not add this page');
         end();
         return;
       }
@@ -76,9 +76,34 @@ export function useBookPages(bookId: string, local: boolean) {
       if (disconnected(error)) setSessionOnly(true);
       else {
         publish(pages);
-        Alert.alert('Could not save this change', 'Reopen the book to refresh its items.');
+        Alert.alert('Could not save this change');
       }
     }).finally(end);
+    return true;
+  }
+
+  async function deleteItem(item: Item) {
+    if (!begin()) return false;
+    const next = pages.map(page => page.id !== item.page_id ? page : {
+      ...page, items: page.items.filter(row => row.id !== item.id),
+    });
+    publish(next);
+    if (sessionOnly) {
+      end();
+      return true;
+    }
+    try {
+      await removeItem(item);
+    } catch (error) {
+      if (disconnected(error)) setSessionOnly(true);
+      else {
+        publish(pages);
+        Alert.alert('Could not delete this photo');
+        end();
+        return false;
+      }
+    }
+    end();
     return true;
   }
 
@@ -89,7 +114,7 @@ export function useBookPages(bookId: string, local: boolean) {
       publish(pages.map(page => page.id !== item.page_id ? page : { ...page,
         items: page.items.map(row => row.id === item.id ? updated : row) }));
       if (updated.upload_status === 'failed') {
-        Alert.alert('Upload failed', 'Check your connection and try again.');
+        Alert.alert('Upload failed');
       }
     } catch {
       Alert.alert('Retry unavailable', 'The original files, upload authorization or item record could not be reopened.');
@@ -97,5 +122,5 @@ export function useBookPages(bookId: string, local: boolean) {
       end();
     }
   }
-  return { pages, loading, sessionOnly, unavailable, saving, addPage, addLocalItem, changeItem, retry };
+  return { pages, loading, sessionOnly, unavailable, saving, addPage, addLocalItem, changeItem, deleteItem, retry };
 }

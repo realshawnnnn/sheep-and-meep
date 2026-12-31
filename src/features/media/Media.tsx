@@ -32,7 +32,12 @@ function Missing() {
 function Clip({ uri, full, entry, itemId, onError }: {
   uri: string; full: boolean; entry?: Set<string>; itemId: string; onError?: () => void;
 }) {
-  const player = useVideoPlayer(uri, initial => { initial.muted = !full; });
+  const preview = !full && !entry;
+  const player = useVideoPlayer(uri, initial => {
+    initial.muted = !full;
+    initial.loop = preview;
+    initial.timeUpdateEventInterval = preview ? 0.1 : 0;
+  });
   const [finished, setFinished] = useState(false);
   const started = useRef(false);
   useEffect(() => {
@@ -42,8 +47,8 @@ function Clip({ uri, full, entry, itemId, onError }: {
         onError?.();
       }
       if (player.status !== 'readyToPlay' || started.current) return;
-      if (!full && !(player.duration > 0 && player.duration <= previewSeconds)) {
-        if (entry) setFinished(true);
+      if (entry && !full && !(player.duration > 0 && player.duration <= previewSeconds)) {
+        setFinished(true);
         return;
       }
       if (entry?.has(itemId)) {
@@ -56,12 +61,16 @@ function Clip({ uri, full, entry, itemId, onError }: {
     }
     const status = player.addListener('statusChange', ready);
     const end = player.addListener('playToEnd', () => { if (entry) setFinished(true); });
+    const progress = preview ? player.addListener('timeUpdate', ({ currentTime }) => {
+      if (currentTime >= previewSeconds) player.currentTime = 0;
+    }) : undefined;
     ready();
     return () => {
       status.remove();
       end.remove();
+      progress?.remove();
     };
-  }, [player, full, entry, itemId, onError]);
+  }, [player, full, entry, itemId, onError, preview]);
   if (finished) return entry ? null : <Missing />;
   return <VideoView player={player} style={entry ? StyleSheet.absoluteFill : styles.fill}
     nativeControls={full} contentFit={full ? 'contain' : 'cover'} />;
@@ -78,20 +87,22 @@ export function Media({ item, full = false, active = true, entry }: {
   const [failed, setFailed] = useState<string[]>([]);
   const viewerEntry = useLivePhotoEntry(item.id);
   const original = useAsset(full && item.original_url && !failed.includes(item.original_url) ? item.original_url : null);
-  const preview = useAsset(original === null && (active || item.media_type !== 'video') ? item.preview_url : null);
+  const video = item.media_type === 'video';
+  const previewAsset = item.preview_url ?? (video && !full ? item.original_url : null);
+  const preview = useAsset(original === null && (active || !video) ? previewAsset : null);
   const uri = original || preview;
-  const asset = original ? item.original_url : item.preview_url;
+  const asset = original ? item.original_url : previewAsset;
   function onError() {
     if (asset) setFailed(previous => previous.includes(asset) ? previous : [...previous, asset]);
   }
   const available = uri && asset && !failed.includes(asset);
   if (item.created_by === 'local' && item.id === 'fixture-photo') {
-    return <Image source={require('../../../assets/icon.png')} style={styles.fill} resizeMode="contain" />;
+    return <View style={[styles.fill, styles.fixture, full && styles.fullFixture]} />;
   }
-  if (item.media_type === 'video') {
+  if (video) {
     if (!active) return <View style={styles.fill} />;
     return available ? <Clip key={uri} uri={uri} itemId={item.id}
-      full={!!original} onError={onError} /> : <Missing />;
+      full={full} onError={onError} /> : <Missing />;
   }
   const playback = full ? viewerEntry : entry;
   return <View style={styles.fill}>
@@ -104,6 +115,8 @@ export function Media({ item, full = false, active = true, entry }: {
 
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
+  fixture: { backgroundColor: '#b8c8bc' },
+  fullFixture: { backgroundColor: '#25332e' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e9dfcc' },
   label: { color: '#514b40', textAlign: 'center' },
 });
