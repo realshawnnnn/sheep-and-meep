@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase';
 import type { Item } from '../canvas/pages';
 import { motionKey, readUrl } from './assets';
+import { validateCaption } from './captions';
 import { putVerified, type UploadTarget } from './r2';
 
 type Upload = {
@@ -32,6 +33,8 @@ async function save(item: Item, changes: Metadata): Promise<Item> {
 }
 
 export async function uploadItem(item: Item, upload: Upload) {
+  validateCaption(item.caption);
+  if (!supabase) throw new Error('Supabase unavailable');
   if (running.has(item.id) || item.upload_status === 'verified') throw new Error('Upload unavailable');
   running.add(item.id);
   retries.set(item.id, upload);

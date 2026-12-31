@@ -60,6 +60,13 @@ export function useBookPages(bookId: string, local: boolean) {
     return pages.length;
   }
 
+  function addLocalItem(item: Item) {
+    if (!local || locked.current) return;
+    publish(pages.map(page => page.id === item.page_id
+      ? { ...page, items: [...page.items, { ...item, z_index: page.items.length }] }
+      : page));
+  }
+
   function changeItem(item: Item, patch: LayoutPatch) {
     if (!begin()) return false;
     publish(pages.map(page => page.id !== item.page_id ? page : { ...page,
@@ -90,5 +97,5 @@ export function useBookPages(bookId: string, local: boolean) {
       end();
     }
   }
-  return { pages, loading, sessionOnly, unavailable, saving, addPage, changeItem, retry };
+  return { pages, loading, sessionOnly, unavailable, saving, addPage, addLocalItem, changeItem, retry };
 }

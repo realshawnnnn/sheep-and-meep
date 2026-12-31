@@ -85,6 +85,9 @@ export function Media({ item, full = false, active = true, entry }: {
     if (asset) setFailed(previous => previous.includes(asset) ? previous : [...previous, asset]);
   }
   const available = uri && asset && !failed.includes(asset);
+  if (item.created_by === 'local' && item.id === 'fixture-photo') {
+    return <Image source={require('../../../assets/icon.png')} style={styles.fill} resizeMode="contain" />;
+  }
   if (item.media_type === 'video') {
     if (!active) return <View style={styles.fill} />;
     return available ? <Clip key={uri} uri={uri} itemId={item.id}
